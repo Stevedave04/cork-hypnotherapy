@@ -12,6 +12,10 @@
  *     booking widget) are inert until consent, because loading one tells the
  *     provider who is on the page and lets it set its own cookies.
  *
+ * Conversion events (see chTrack below) go to Google Analytics only after
+ * opt-in, and only ever carry fixed labels: never anything a visitor types,
+ * and never which treatment they are interested in, which would be health data.
+ *
  * Anything gated must stay reachable another way. A visitor who declines can
  * still book: the booking placeholder links straight out to Calendly, so
  * declining costs a click, never the appointment.
@@ -168,6 +172,72 @@
     });
   }
 
+  /* ---------- analytics opt-out switch ---------- */
+
+  // Google's documented opt-out flag. GA stays loaded for the rest of a page
+  // view once accepted, so declining later (via "Cookie settings") has to stop
+  // it sending anything, not merely clear its cookies, or hits would carry on
+  // until the next page load.
+  function setAnalyticsDisabled(disabled) {
+    window['ga-disable-' + GA_ID] = disabled;
+  }
+
+  /* ---------- conversion events ---------- */
+
+  // Sends nothing unless the visitor has accepted. Consent is checked on every
+  // call, not just at load, so declining part-way through a visit also stops
+  // events. Only ever pass fixed labels: never typed text, never a treatment.
+  window.chTrack = function (name, params) {
+    if (readConsent() !== true || typeof window.gtag !== 'function') return;
+    window.gtag('event', name, params || {});
+  };
+
+  // Where on the page a link sits, so we can tell which placement earns clicks.
+  var LINK_AREAS = [
+    ['.site-nav', 'nav'],
+    ['.site-footer', 'footer'],
+    ['.article-cta', 'article_cta'],
+    ['.cta-band', 'cta_band'],
+    ['.hero', 'hero'],
+    ['.page-header', 'page_header'],
+    ['.article-related', 'related_reading']
+  ];
+
+  function linkArea(el) {
+    for (var i = 0; i < LINK_AREAS.length; i++) {
+      if (el.closest(LINK_AREAS[i][0])) return LINK_AREAS[i][1];
+    }
+    return 'body';
+  }
+
+  function trackEvents() {
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('a[href]');
+      if (!a) return;
+      var href = a.getAttribute('href') || '';
+
+      if (href.indexOf('tel:') === 0) {
+        window.chTrack('click_to_call', { phone_number: href.slice(4), link_location: linkArea(a) });
+      } else if (href.indexOf('mailto:') === 0) {
+        window.chTrack('click_to_email', { link_location: linkArea(a) });
+      } else if (href === '/contact' || href.indexOf('/contact#') === 0) {
+        window.chTrack('cta_click', {
+          cta_text: (a.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60),
+          link_location: linkArea(a)
+        });
+      }
+    });
+
+    // The Calendly widget reports a completed booking by postMessage. Only
+    // trust messages that genuinely come from Calendly.
+    window.addEventListener('message', function (e) {
+      if (e.origin !== 'https://calendly.com') return;
+      if (e.data && e.data.event === 'calendly.event_scheduled') {
+        window.chTrack('schedule_call', { call_length_minutes: 30 });
+      }
+    });
+  }
+
   /* ---------- banner ---------- */
 
   function buildBanner() {
@@ -210,6 +280,7 @@
 
   function accept() {
     writeConsent(true);
+    setAnalyticsDisabled(false);
     hideBanner();
     loadAnalytics();
     loadEmbeds();
@@ -217,6 +288,7 @@
 
   function decline() {
     writeConsent(false);
+    setAnalyticsDisabled(true);
     hideBanner();
     clearAnalyticsCookies();
     showPlaceholders();
@@ -235,9 +307,12 @@
       // lawful basis to hold analytics cookies - including any left over from
       // a previous visit - so clear them on every load, not just on decline.
       clearAnalyticsCookies();
+      setAnalyticsDisabled(true);
       showPlaceholders();
       if (consent === null) showBanner();
     }
+
+    trackEvents();
 
     // "Cookie settings" link lets the visitor change their mind at any time
     document.querySelectorAll('[data-cookie-settings]').forEach(function (link) {

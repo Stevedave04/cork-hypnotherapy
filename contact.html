@@ -471,7 +471,7 @@
             </div>
 
             <!-- Map -->
-            <div class="map-wrap" data-consent-wrap data-consent-label="The map" aria-label="Map showing clinic location in Ardfield, Clonakilty, West Cork">
+            <div class="map-wrap" data-consent-wrap data-consent-label="The map" data-consent-fallback-url="https://www.google.com/maps/search/?api=1&amp;query=P85F211+Ardfield+Clonakilty+Ireland" data-consent-fallback-text="Or open the location in Google Maps" aria-label="Map showing clinic location in Ardfield, Clonakilty, West Cork">
               <iframe
                 data-consent-src="https://maps.google.com/maps?q=P85F211+Ardfield+Clonakilty+Ireland&ie=UTF8&&output=embed"
                 title="Cork Hypnotherapy clinic location, Ballyva, Ardfield, Clonakilty"
@@ -846,6 +846,7 @@
 
       const data = Object.fromEntries(new FormData(form).entries());
       data.privacy = privacy;
+      let failureStatus = 'network';
 
       fetch('/api/contact', {
         method: 'POST',
@@ -859,7 +860,19 @@
             if (body.errors) {
               Object.keys(body.errors).forEach(f => showError(f, body.errors[f]));
             }
+            failureStatus = String(res.status);
             throw new Error(body.error || 'Sorry, we could not send that just now. Please email hello@corkhypnotherapy.com or ring 089 411 9837.');
+          }
+          // Analytics gets fixed labels only. The treatment chosen is deliberately
+          // not sent: it is health information. Sports/workplace/individual is the
+          // split that matters for measuring the new niches. A filled honeypot
+          // gets a 200 from the server, so it is excluded here.
+          if (!data.website && window.chTrack) {
+            window.chTrack('generate_lead', {
+              form_id: 'contact-form',
+              enquiry_type: data.treatment === 'sports' ? 'sports' : data.treatment === 'corporate' ? 'corporate' : data.treatment ? 'individual' : 'not_given',
+              session_type: data['session-type'] || 'no_preference'
+            });
           }
           form.reset();
           successMsg.classList.add('visible');
@@ -867,6 +880,7 @@
           window.scrollTo({ top: successMsg.offsetTop - 80, behavior: 'smooth' });
         })
         .catch(err => {
+          if (window.chTrack) window.chTrack('form_submit_error', { error_status: failureStatus });
           // Never claim it sent when it did not: say so and offer another route
           formError.textContent = err.message;
           formError.style.display = 'block';
