@@ -1,6 +1,10 @@
 User-agent: *
 Allow: /
 
+# /api/ is the enquiry form's endpoint, not a page. Keep crawlers, and
+# crawl time that a young site cannot spare, away from it.
+Disallow: /api/
+
 # /privacy is intentionally left crawlable. It carries a noindex meta tag,
 # and blocking it here would stop crawlers reading that tag at all.
 

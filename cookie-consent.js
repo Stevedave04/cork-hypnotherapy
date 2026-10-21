@@ -194,6 +194,7 @@
 
   // Where on the page a link sits, so we can tell which placement earns clicks.
   var LINK_AREAS = [
+    ['.mobile-cta', 'mobile_bar'],
     ['.site-nav', 'nav'],
     ['.site-footer', 'footer'],
     ['.article-cta', 'article_cta'],
