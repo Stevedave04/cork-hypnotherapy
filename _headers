@@ -21,11 +21,14 @@
   Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://assets.calendly.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://assets.calendly.com; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://calendly.com https://*.calendly.com; frame-src https://calendly.com https://maps.google.com https://www.google.com; frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'; upgrade-insecure-requests
 
 # The stylesheet and consent script have no fingerprint in their filenames and
-# change whenever the site does. Cloudflare Pages' default of four hours means a
-# returning visitor can keep seeing yesterday's CSS (this once left new buttons
-# unreadable). Five minutes bounds that without a revalidation on every page.
+# change whenever the site does. Cloudflare Pages caches static files for four
+# hours, which once left returning visitors on an old stylesheet and made new
+# buttons unreadable. A shorter max-age cannot be set from here: Cloudflare's
+# zone-wide Browser Cache TTL raises anything below four hours up to four hours.
+# max-age=0 is honoured, so these two are revalidated on every use (a cheap 304
+# when unchanged). Images and fonts keep their long immutable lifetimes above.
 /style.css
-  Cache-Control: public, max-age=300, must-revalidate
+  Cache-Control: public, max-age=0, must-revalidate
 
 /cookie-consent.js
-  Cache-Control: public, max-age=300, must-revalidate
+  Cache-Control: public, max-age=0, must-revalidate
