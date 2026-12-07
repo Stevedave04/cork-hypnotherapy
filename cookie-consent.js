@@ -221,6 +221,14 @@
         window.chTrack('click_to_call', { phone_number: href.slice(4), link_location: linkArea(a) });
       } else if (href.indexOf('mailto:') === 0) {
         window.chTrack('click_to_email', { link_location: linkArea(a) });
+      } else if (a.hostname === 'buy.stripe.com') {
+        // Fixed labels only: which option was chosen and its price, never an item name.
+        window.chTrack('begin_checkout', {
+          checkout_type: a.getAttribute('data-checkout') || 'unknown',
+          value: Number(a.getAttribute('data-value')) || 0,
+          currency: 'EUR',
+          link_location: linkArea(a)
+        });
       } else if (href === '/contact' || href.indexOf('/contact#') === 0) {
         window.chTrack('cta_click', {
           cta_text: (a.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60),
